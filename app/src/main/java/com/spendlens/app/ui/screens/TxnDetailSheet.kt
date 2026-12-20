@@ -38,6 +38,7 @@ import com.spendlens.app.domain.Direction
 import com.spendlens.app.ui.components.CategoryChip
 import com.spendlens.app.ui.components.Divider
 import com.spendlens.app.ui.components.Pill
+import com.spendlens.app.ui.components.icon
 import com.spendlens.app.ui.components.ToggleRow
 import com.spendlens.app.ui.theme.Ink
 import com.spendlens.app.util.DateUtil

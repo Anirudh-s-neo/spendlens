@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.item
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -43,6 +42,7 @@ import com.spendlens.app.ui.SpendUiState
 import com.spendlens.app.ui.components.BudgetMeter
 import com.spendlens.app.ui.components.CategoryChip
 import com.spendlens.app.ui.components.Pill
+import com.spendlens.app.ui.components.icon
 import com.spendlens.app.ui.components.SectionCard
 import com.spendlens.app.ui.theme.Ink
 import com.spendlens.app.util.Money

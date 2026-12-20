@@ -71,35 +71,29 @@ class SpendRepository(private val context: Context) {
         var imported = 0
         var duplicates = 0
 
-        val batch = mutableListOf<ParsedTxn>()
-
+        // Phase 1 - read and parse. The content-provider callback is not a coroutine
+        // body, so nothing is written to the database from inside it; parsed rows are
+        // collected and persisted afterwards.
+        val parsed = mutableListOf<ParsedTxn>()
         SmsReader.forEachSince(context, sinceMillis) { msg ->
             scanned++
             when (val result = SmsParser.parse(msg.sender, msg.body, msg.receivedAt)) {
-                is ParseResult.Ok -> batch += result.txn
+                is ParseResult.Ok -> parsed += result.txn
                 is ParseResult.Skipped ->
                     skipped[result.reason] = (skipped[result.reason] ?: 0) + 1
             }
-            // Flush periodically so a large inbox does not sit in memory and so the
-            // progress bar actually moves.
-            if (batch.size >= 100) {
-                val keys = batch.map { "sms:" + sourceSuffix(it) }
-                val res = persist(batch, keys, ruleMap)
-                imported += res.first
-                duplicates += res.second
-                batch.clear()
-            }
-            if (scanned % 25 == 0) {
+            if (scanned % 50 == 0) {
                 onProgress(ImportProgress(scanned, total, imported, running = true))
             }
         }
 
-        if (batch.isNotEmpty()) {
-            val keys = batch.map { "sms:" + sourceSuffix(it) }
-            val res = persist(batch, keys, ruleMap)
+        // Phase 2 - write, in chunks, so the progress bar keeps moving on a long inbox.
+        parsed.chunked(100).forEach { chunk ->
+            val keys = chunk.map { "sms:" + sourceSuffix(it) }
+            val res = persist(chunk, keys, ruleMap)
             imported += res.first
             duplicates += res.second
-            batch.clear()
+            onProgress(ImportProgress(scanned, total, imported, running = true))
         }
 
         logDao.insert(
