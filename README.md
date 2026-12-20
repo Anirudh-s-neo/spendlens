@@ -13,9 +13,12 @@ message text (amounts redacted) and the parser can be taught that format.
 
 ## Install
 
-**[Download SpendLens v1.0](https://github.com/Anirudh-s-neo/spendlens/releases/latest)** — grab
-`SpendLens-v1.0.apk` from the release assets and open it on your phone. Android 8.0
-or newer.
+**[Download the latest APK](https://github.com/Anirudh-s-neo/spendlens/releases/latest)** — grab
+the `.apk` from the release assets and open it on your phone. Android 8.0 or newer.
+
+Releases are signed with a stable key, so an update installs straight over the
+previous version. The one exception is v1.0, which was signed with a throwaway
+key: if you have it, uninstall before installing anything newer.
 
 Android will warn that the developer is unrecognised. That is expected for an app
 installed outside the Play Store — choose **Install anyway**. You may first need
