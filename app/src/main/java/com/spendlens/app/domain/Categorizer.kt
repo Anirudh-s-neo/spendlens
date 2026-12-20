@@ -33,7 +33,7 @@ object Categorizer {
             "revv", "royal brothers",
         ),
         Category.SHOPPING to listOf(
-            "amazon", "flipkart", "myntra", "ajio", "nykaa", "meesho", "snapdeal",
+            "amazon", "amzn", "flipkart", "myntra", "ajio", "nykaa", "meesho", "snapdeal",
             "tatacliq", "tata cliq", "shopsy", "limeroad", "firstcry", "pepperfry",
             "urbanic", "bewakoof", "decathlon", "croma", "reliance digital", "vijay sales",
             "lifestyle", "shoppers stop", "westside", "pantaloons", "max fashion",
@@ -55,7 +55,7 @@ object Categorizer {
             "zee5", "voot", "jiocinema", "jiosaavn", "gaana", "wynk", "youtube premium",
             "bookmyshow", "pvr", "inox", "cinepolis", "carnival cinemas", "cinema",
             "playstation", "xbox", "steam", "nintendo", "epic games", "google play",
-            "app store", "itunes", "audible", "kindle", "dream11", "mpl",
+            "playstore", "play store", "app store", "itunes", "audible", "kindle", "dream11", "mpl",
         ),
         Category.HEALTH to listOf(
             "apollo", "pharmeasy", "1mg", "tata 1mg", "netmeds", "medplus", "wellness",

@@ -188,6 +188,90 @@ class SmsParserTest {
         assertEquals("Reliance Fresh", txn.merchant)
     }
 
+    // ---- Real messages from a live inbox -------------------------------------
+    // These five arrived on a real phone and every one of them was mishandled by
+    // the first release: BoB writes "Dr."/"Cr." rather than debited/credited, and
+    // BOBCARD was missing from the sender registry entirely. Pinned here so the
+    // exact wording cannot regress.
+
+    @Test
+    fun `real - BOBCARD purchase is a debit, not the credit limit`() {
+        val txn = ok(
+            "VM-BOBCRD",
+            "ALERT: INR 180.00 is spent on your BOBCARD ending 9097 at Upi-shamini J on " +
+                "19-12-2026. Available credit limit is Rs 195,963.00, Current outstanding is " +
+                "Rs 17,685.11. Not you?  Call 18002090 (toll-free)",
+        )
+        assertEquals(Direction.DEBIT, txn.direction)
+        assertEquals(18_000L, txn.amountPaise)
+        assertEquals(AccountKind.CARD, txn.accountKind)
+        assertEquals("9097", txn.accountLast4)
+    }
+
+    @Test
+    fun `real - BoB Dr slash Cr UPI debit to Play Store`() {
+        val txn = ok(
+            "VM-BOBSMS",
+            "Rs.59.00 Dr. from A/C XXXXXX7060 and Cr. to playstore1.bd@axisbank. " +
+                "Ref:454111403536. AvlBal:Rs18893.87(2026:12:19 09:44:52). Not you? " +
+                "Call 18005700/5000-BOB",
+        )
+        assertEquals(Direction.DEBIT, txn.direction)
+        assertEquals(5_900L, txn.amountPaise)
+        assertEquals("7060", txn.accountLast4)
+        assertEquals(1_889_387L, txn.balancePaise)
+    }
+
+    @Test
+    fun `real - BoB Dr slash Cr UPI debit to Amazon`() {
+        val txn = ok(
+            "VM-BOBSMS",
+            "Rs.230.00 Dr. from A/C XXXXXX7060 and Cr. to amzn-djshkjikyzp@rapl. " +
+                "Ref:635117268758. AvlBal:Rs18952.87(2026:12:17 10:56:27). Not you? " +
+                "Call 18005700/5000-BOB",
+        )
+        assertEquals(Direction.DEBIT, txn.direction)
+        assertEquals(23_000L, txn.amountPaise)
+        assertEquals(Category.SHOPPING, txn.category)
+    }
+
+    @Test
+    fun `real - KVB credit`() {
+        val txn = ok(
+            "AD-KVBANK",
+            "Your a/c XXXXXXXXXXXX8561 is credited Rs. 800.00 from SANGEETHA S on " +
+                "18-Dec-2026.info :UPI/P2A/635234212960. Avl Bal INR 1652.89 -KVB",
+        )
+        assertEquals(Direction.CREDIT, txn.direction)
+        assertEquals(80_000L, txn.amountPaise)
+        assertEquals("8561", txn.accountLast4)
+        assertEquals(165_289L, txn.balancePaise)
+    }
+
+    @Test
+    fun `real - KVB debit of the same amount is still a debit`() {
+        val txn = ok(
+            "AD-KVBANK",
+            "Your a/c XXXXXXXXXXXX8561 is debited Rs. 800.00 on 19-Dec-2026 to " +
+                "anirudhsrk23@okicici info :P2A/635398641737. Avl Bal INR 852.89 " +
+                "Not You? call 18005721916-KVB",
+        )
+        assertEquals(Direction.DEBIT, txn.direction)
+        assertEquals(80_000L, txn.amountPaise)
+        assertEquals("8561", txn.accountLast4)
+        assertEquals(85_289L, txn.balancePaise)
+    }
+
+    @Test
+    fun `dr does not fire inside ordinary words`() {
+        // "address" contains the letters d-r; word boundaries must stop it being
+        // read as a debit marker.
+        assertEquals(
+            SkipReason.NO_DIRECTION,
+            skipped("VM-HDFCBK", "Your address for a/c XX1234 was updated. Ref 99881. Rs.0.00"),
+        )
+    }
+
     @Test
     fun `amount with no decimal part parses`() {
         assertEquals(75_000L, ok("VM-HDFCBK", "INR 750 debited from a/c XX1234 at CAFE COFFEE DAY").amountPaise)

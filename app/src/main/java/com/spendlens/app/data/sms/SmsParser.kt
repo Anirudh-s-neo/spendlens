@@ -12,14 +12,22 @@ import java.math.RoundingMode
 /**
  * Turns one bank SMS into a [ParsedTxn], or explains why it could not.
  *
- * Three things naive parsers get wrong, handled explicitly below:
- *  1. Balance leakage - "Rs.500 debited ... Avl Bal Rs.42,318" must record 500,
- *     not 42,318. Balance figures are located first and excluded.
- *  2. Transfer direction - "Rs 500 debited from a/c X and credited to Y" is a
- *     debit, while "Rs 500 credited to your a/c" is a credit. Whichever verb
- *     appears FIRST wins, which resolves both shapes correctly.
- *  3. The word "credit" inside "credit card" is not a direction. Card phrases are
- *     masked before direction detection.
+ * Four things that bite in production, each handled explicitly and covered by a
+ * test in SmsParserTest:
+ *
+ *  1. Abbreviated direction. Bank of Baroda and others write "Dr." and "Cr."
+ *     rather than "debited"/"credited". Cues are matched on word boundaries so
+ *     two-letter abbreviations are usable without "dr" also firing inside
+ *     "address".
+ *  2. Balance leakage. "Rs.500 debited ... Avl Bal Rs.42,318" must record 500.
+ *     Balance figures are found with a regex that spans cue *and* number, over
+ *     the original text, so no index bookkeeping can drift.
+ *  3. Transfer direction. "Rs 500 Dr. from a/c X and Cr. to Y" is a debit while
+ *     "Rs 500 credited to your a/c" is a credit: whichever verb appears FIRST
+ *     wins, which resolves both shapes.
+ *  4. "Credit card" is not a credit. Card phrases are masked before direction
+ *     detection, and the mask preserves string length so offsets stay aligned
+ *     with the original text.
  */
 object SmsParser {
 
@@ -29,23 +37,33 @@ object SmsParser {
         RegexOption.IGNORE_CASE,
     )
 
-    /** Keywords after which a money figure is a balance or limit, not the transaction. */
-    private val BALANCE_CUES = listOf(
-        "avl bal", "avlbal", "available bal", "avbl bal", "avb bal", "a/c bal",
-        "ac bal", "account balance", "clear bal", "closing bal", "bal:", "bal is",
-        "balance is", "balance:", "total bal", "avl limit", "available limit",
-        "climit", "limit is", "outstanding", "min due", "total due",
+    /**
+     * Matches a balance/limit cue together with the figure that belongs to it, so a
+     * figure is classified by whether it falls inside one of these spans. Ordered
+     * longest-first: `available credit limit` must win over bare `limit`.
+     */
+    private val BALANCE_AMOUNT = Regex(
+        "\\b(?:" +
+            "avl\\.?\\s*bal(?:ance)?|avlbal|avbl\\.?\\s*bal(?:ance)?|" +
+            "available\\s+bal(?:ance)?|available\\s+credit\\s+limit|available\\s+limit|" +
+            "credit\\s+limit|avl\\.?\\s*limit|a\\/?c\\s*bal(?:ance)?|" +
+            "clos(?:ing)?\\s*bal(?:ance)?|clear(?:ed)?\\s*bal(?:ance)?|total\\s+bal(?:ance)?|" +
+            "current\\s+outstanding|outstanding|min(?:imum)?\\s+due|total\\s+due|" +
+            "bal(?:ance)?|limit" +
+            ")\\s*(?:is|:|-)?\\s*(?:rs|inr|\u20B9)?\\s*\\.?\\s*:?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+        RegexOption.IGNORE_CASE,
     )
 
-    private val DEBIT_CUES = listOf(
-        "debited", "debit", "spent", "withdrawn", "withdrawal", "paid to", "paid at",
-        "payment of", "purchase", "txn of", "sent to", "transferred to", "trf to",
-        "deducted", "charged", "used at", "used for",
+    // Word-boundary matched so "dr"/"cr" are safe: "address" contains the letters
+    // "dr" but not as a whole word.
+    private val DEBIT_RE = Regex(
+        "\\b(?:debited|debit|dr|withdrawn|withdrawal|wdl|spent|paid|purchase|purchased|" +
+            "deducted|charged|sent|transferred|trf|used\\s+at|used\\s+for|payment\\s+of|txn\\s+of)\\b",
+        RegexOption.IGNORE_CASE,
     )
-
-    private val CREDIT_CUES = listOf(
-        "credited", "received", "deposited", "refund", "reversed", "reversal",
-        "has been credited",
+    private val CREDIT_RE = Regex(
+        "\\b(?:credited|credit|cr|received|deposited|refund(?:ed)?|reversed|reversal)\\b",
+        RegexOption.IGNORE_CASE,
     )
 
     private val FAILURE_CUES = listOf(
@@ -65,7 +83,7 @@ object SmsParser {
 
     // --- Identifiers ------------------------------------------------------------
     private val ACCOUNT_RE = Regex(
-        "(?:a/c|ac|acct|account)\\.?\\s*(?:no\\.?|number)?\\s*[:.#]?\\s*(?:x+|\\*+)?(\\d{3,6})",
+        "\\b(?:a\\/c|ac|acct|account)\\b\\.?\\s*(?:no\\.?|number)?\\s*[:.#]?\\s*(?:x+|\\*+)?(\\d{3,6})",
         RegexOption.IGNORE_CASE,
     )
     private val CARD_RE = Regex(
@@ -85,7 +103,11 @@ object SmsParser {
             RegexOption.IGNORE_CASE,
         ),
         Regex(
-            "\\b(?:to|towards)\\s+([A-Za-z][A-Za-z0-9&.'\\-_ ]{2,40}?)(?=\\s+on\\b|\\s+ref\\b|\\s+upi\\b|\\s*[.;,]|$)",
+            "\\b(?:to|towards)\\s+([A-Za-z][A-Za-z0-9&.'\\-_ ]{2,40}?)(?=\\s+on\\b|\\s+ref\\b|\\s+upi\\b|\\s+info\\b|\\s*[.;,]|$)",
+            RegexOption.IGNORE_CASE,
+        ),
+        Regex(
+            "\\bfrom\\s+([A-Za-z][A-Za-z&.'\\- ]{2,40}?)(?=\\s+on\\b|\\s+ref\\b|\\s+info\\b|\\s*[.;,]|$)",
             RegexOption.IGNORE_CASE,
         ),
         Regex(
@@ -101,9 +123,10 @@ object SmsParser {
     private val NOISE_MERCHANTS = setOf(
         "your account", "your a/c", "a/c", "account", "you", "self", "beneficiary",
         "upi", "imps", "neft", "rtgs", "bank", "the bank", "payee", "your card",
+        "a/c bal", "avl bal", "call", "info",
     )
 
-    private val TRAILING_REF = Regex("\\s+(ref|txn|upi|rrn|utr)\\b.*$", RegexOption.IGNORE_CASE)
+    private val TRAILING_REF = Regex("\\s+(ref|txn|upi|rrn|utr|info)\\b.*$", RegexOption.IGNORE_CASE)
     private val MULTISPACE = Regex("\\s+")
 
     fun parse(sender: String, body: String, receivedAt: Long): ParseResult {
@@ -111,15 +134,7 @@ object SmsParser {
             ?: return ParseResult.Skipped(SkipReason.NOT_A_BANK_SENDER)
 
         val raw = body.trim()
-        val lower = raw.lowercase()
-
-        // "credit card" must not read as a credit; mask card phrases first.
-        val masked = lower
-            .replace("credit card", "ccard")
-            .replace("creditcard", "ccard")
-            .replace("debit card", "dcard")
-            .replace("debitcard", "dcard")
-            .replace("credit limit", "climit")
+        val masked = maskCardPhrases(raw.lowercase())
 
         if (FAILURE_CUES.any { masked.contains(it) }) {
             return ParseResult.Skipped(SkipReason.FAILED_OR_DECLINED)
@@ -128,32 +143,28 @@ object SmsParser {
             return ParseResult.Skipped(SkipReason.OTP_OR_PROMO)
         }
 
-        // --- 1. Locate every money figure, tagging which ones are balances --------
+        // --- 1. Every money figure, and which spans are balances -----------------
         val figures = buildList {
             CURRENCY_PREFIX.findAll(raw).forEach { m ->
                 val text = m.groupValues[1].ifBlank { m.groupValues[2] }
-                if (text.isNotBlank()) {
-                    toPaise(text)?.let { add(Figure(m.range.first, it)) }
-                }
+                if (text.isNotBlank()) toPaise(text)?.let { add(Figure(m.range.first, it)) }
             }
         }
         if (figures.isEmpty()) return ParseResult.Skipped(SkipReason.NO_AMOUNT)
 
-        val balanceCueSpans = BALANCE_CUES.mapNotNull { cue ->
-            val i = masked.indexOf(cue)
-            if (i >= 0) i + cue.length else null
-        }
-        // A figure is a balance when a balance cue ends just before it.
-        fun isBalance(f: Figure) = balanceCueSpans.any { end -> f.index >= end - 1 && f.index - end <= 12 }
+        // Balance spans are found on `raw`, covering cue and number together, so
+        // there is no offset arithmetic that could drift.
+        val balanceSpans = BALANCE_AMOUNT.findAll(raw).map { it.range }.toList()
+        fun isBalance(f: Figure) = balanceSpans.any { f.index in it }
 
         val txnFigures = figures.filterNot { isBalance(it) }
         val balancePaise = figures.firstOrNull { isBalance(it) }?.paise
 
         if (txnFigures.isEmpty()) return ParseResult.Skipped(SkipReason.BALANCE_ONLY)
 
-        // --- 2. Direction: whichever verb appears first ---------------------------
-        val debitAt = DEBIT_CUES.mapNotNull { c -> masked.indexOf(c).takeIf { it >= 0 } }.minOrNull()
-        val creditAt = CREDIT_CUES.mapNotNull { c -> masked.indexOf(c).takeIf { it >= 0 } }.minOrNull()
+        // --- 2. Direction: whichever verb appears first --------------------------
+        val debitAt = DEBIT_RE.find(masked)?.range?.first
+        val creditAt = CREDIT_RE.find(masked)?.range?.first
         val direction = when {
             debitAt != null && creditAt != null ->
                 if (debitAt <= creditAt) Direction.DEBIT else Direction.CREDIT
@@ -162,12 +173,12 @@ object SmsParser {
             else -> return ParseResult.Skipped(SkipReason.NO_DIRECTION)
         }
 
-        // --- 3. Amount: the non-balance figure nearest the direction verb ---------
+        // --- 3. Amount: the non-balance figure nearest the direction verb --------
         val anchor = (if (direction == Direction.DEBIT) debitAt else creditAt) ?: 0
         val amountPaise = txnFigures.minByOrNull { kotlin.math.abs(it.index - anchor) }?.paise ?: 0L
         if (amountPaise <= 0L) return ParseResult.Skipped(SkipReason.NO_AMOUNT)
 
-        // --- 4. Account identity (drives multi-account segregation) ---------------
+        // --- 4. Account identity (drives multi-account segregation) --------------
         val cardLast4 = CARD_RE.find(masked)?.groupValues?.get(1)
         val acLast4 = ACCOUNT_RE.find(masked)?.groupValues?.get(1)
         val looksLikeCard = masked.contains("ccard") || cardLast4 != null
@@ -210,6 +221,28 @@ object SmsParser {
     }
 
     private data class Figure(val index: Int, val paise: Long)
+
+    /**
+     * Blanks out card phrases so "credit card" cannot read as a credit, padding each
+     * replacement back to the original width. Equal length matters: direction
+     * offsets are taken from this string and compared against figure offsets taken
+     * from the original, so the two must stay in step.
+     */
+    private fun maskCardPhrases(lower: String): String {
+        var out = lower
+        listOf(
+            "credit card" to "ccard",
+            "creditcard" to "ccard",
+            "credit limit" to "climit",
+            "debit card" to "dcard",
+            "debitcard" to "dcard",
+        ).forEach { (phrase, token) ->
+            if (out.contains(phrase)) {
+                out = out.replace(phrase, token.padEnd(phrase.length))
+            }
+        }
+        return out
+    }
 
     private fun toPaise(text: String): Long? = try {
         BigDecimal(text.replace(",", ""))

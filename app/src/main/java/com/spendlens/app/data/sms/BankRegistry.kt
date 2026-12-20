@@ -73,6 +73,11 @@ object BankRegistry {
 
         // ---- Credit-card issuers (card, not savings) ----------------------------------
         Bank("sbicard", "SBI Card", "SBI Card", setOf("SBICRD", "SBICARD", "SBICAR"), AccountKind.CARD),
+        Bank("bobcard", "BOBCARD", "BOBCARD", setOf("BOBCRD", "BOBCARD", "BOBCRE"), AccountKind.CARD),
+        Bank("hdfccard", "HDFC Bank Card", "HDFC Card", setOf("HDFCCC", "HDFCCD"), AccountKind.CARD),
+        Bank("icicicard", "ICICI Bank Card", "ICICI Card", setOf("ICICCC", "ICICICC"), AccountKind.CARD),
+        Bank("axiscard", "Axis Bank Card", "Axis Card", setOf("AXISCC", "AXISCRD"), AccountKind.CARD),
+        Bank("kotakcard", "Kotak Card", "Kotak Card", setOf("KOTAKCC", "KOTAKCRD"), AccountKind.CARD),
         Bank("amex", "American Express", "Amex", setOf("AMEXIN", "AMEX"), AccountKind.CARD),
         Bank("onecard", "OneCard", "OneCard", setOf("ONECRD", "ONECARD"), AccountKind.CARD),
         Bank("bajaj", "Bajaj Finserv", "Bajaj", setOf("BAJAJF", "BAJFIN"), AccountKind.CARD),
