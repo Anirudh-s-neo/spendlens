@@ -53,7 +53,9 @@ jobs:
       - name: Assemble release APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          # Literal, not a secret: a key alias is not sensitive, and holding it as
+          # one made Actions redact the word "spendlens" everywhere in the logs.
+          KEY_ALIAS: spendlens
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew assembleRelease --stacktrace
 
