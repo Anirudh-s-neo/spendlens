@@ -15,7 +15,10 @@ import androidx.room.TypeConverters
         ImportLogEntity::class,
     ],
     version = 1,
-    exportSchema = true,
+    // Export is off: the debug and release variants build in parallel and race on
+    // one shared schema file ("Empty schema file"). With a rebuildable ledger and a
+    // destructive-migration fallback, the exported schema buys nothing anyway.
+    exportSchema = false,
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
