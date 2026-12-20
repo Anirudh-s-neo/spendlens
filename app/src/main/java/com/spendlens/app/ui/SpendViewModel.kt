@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 data class BudgetProgress(
     val category: Category,
@@ -229,13 +230,16 @@ class SpendViewModel(app: Application) : AndroidViewModel(app) {
             _aiProgress.value = AiProgress(running = false)
             _unclassified.value = repo.unclassifiedCount()
 
+            val cost = String.format(Locale.US, "%.4f", summary.estimatedCostUsd)
             _message.value = when {
-                summary.error != null -> "Stopped: ${'$'}{summary.error}"
+                summary.error != null -> "Stopped: " + summary.error
                 summary.examined == 0 -> "Nothing left to categorise"
                 else -> buildString {
-                    append("Categorised ${'$'}{summary.applied} of ${'$'}{summary.examined}")
-                    if (summary.uncertain > 0) append(" · ${'$'}{summary.uncertain} left alone (unsure)")
-                    append(" · about ${'$'}{"%.4f".format(summary.estimatedCostUsd)} USD")
+                    append("Categorised ${summary.applied} of ${summary.examined}")
+                    if (summary.uncertain > 0) {
+                        append(" · ${summary.uncertain} left alone (unsure)")
+                    }
+                    append(" · about \$$cost")
                 }
             }
         }
