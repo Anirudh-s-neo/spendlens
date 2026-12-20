@@ -19,6 +19,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.spendlens.app.data.ai.AiProgress
 import com.spendlens.app.data.repo.ImportProgress
 import com.spendlens.app.data.repo.Settings
 import com.spendlens.app.data.sms.BankRegistry
@@ -45,14 +48,20 @@ fun SettingsScreen(
     state: SpendUiState,
     settings: Settings,
     progress: ImportProgress,
+    aiProgress: AiProgress,
+    unclassified: Int,
     onImport: (Int) -> Unit,
     onLiveCapture: (Boolean) -> Unit,
     onBudgetAlerts: (Boolean) -> Unit,
+    onAiEnabled: (Boolean) -> Unit,
+    onApiKey: (String) -> Unit,
+    onRunAi: () -> Unit,
     onWipe: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var confirmWipe by remember { mutableStateOf(false) }
     var lookback by remember(settings.lookbackMonths) { mutableStateOf(settings.lookbackMonths) }
+    var keyDraft by remember(settings.jevApiKey) { mutableStateOf(settings.jevApiKey) }
 
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
@@ -146,6 +155,129 @@ fun SettingsScreen(
         }
 
         item {
+            SectionCard(title = "Smart categorisation") {
+                Text(
+                    "Let Jev sort the leftovers",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Ink.Primary,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "The offline matcher knows thousands of merchants, but it cannot know every " +
+                        "local shop. When it gives up, SpendLens can ask TypeSafe AI's Jev model " +
+                        "to place the transaction, and remembers the answer so each merchant is " +
+                        "only ever asked about once.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Ink.Secondary,
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "This is the only feature that uses the internet. With it off the app makes " +
+                        "no network calls at all. With it on, the text of transaction messages it " +
+                        "cannot categorise is sent to TypeSafe AI, so turn it on only if you are " +
+                        "comfortable with that.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Ink.Warning,
+                )
+
+                ToggleRow(
+                    title = "Use Jev for unknown merchants",
+                    subtitle = "Off by default",
+                    checked = settings.aiEnabled,
+                    onChange = onAiEnabled,
+                )
+
+                if (settings.aiEnabled) {
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedTextField(
+                        value = keyDraft,
+                        onValueChange = { keyDraft = it },
+                        label = { Text("TypeSafe API key") },
+                        placeholder = { Text("paste your key", color = Ink.Faint) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Ink.Accent,
+                            unfocusedBorderColor = Ink.Hairline,
+                            focusedTextColor = Ink.Primary,
+                            unfocusedTextColor = Ink.Primary,
+                            cursorColor = Ink.Accent,
+                            focusedLabelColor = Ink.Accent,
+                            unfocusedLabelColor = Ink.Muted,
+                        ),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Your own key from typesafe.ai. It is stored on this phone only and is " +
+                            "never inside the app itself: the source is public, so a shared key " +
+                            "would be readable by anyone who downloaded it.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Ink.Faint,
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+                    if (keyDraft != settings.jevApiKey) {
+                        Button(
+                            onClick = { onApiKey(keyDraft) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Ink.SurfaceRaised,
+                                contentColor = Ink.Accent,
+                            ),
+                        ) {
+                            Text("Save key")
+                        }
+                        Spacer(Modifier.height(10.dp))
+                    }
+
+                    if (aiProgress.running) {
+                        Text(
+                            "Classifying ${aiProgress.done} of ${aiProgress.total} · " +
+                                "${aiProgress.applied} placed",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Ink.Secondary,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        LinearProgressIndicator(
+                            progress = {
+                                if (aiProgress.total > 0) {
+                                    (aiProgress.done.toFloat() / aiProgress.total).coerceIn(0f, 1f)
+                                } else {
+                                    0f
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Ink.Accent,
+                            trackColor = Ink.Hairline,
+                        )
+                    } else {
+                        Button(
+                            onClick = onRunAi,
+                            enabled = settings.jevApiKey.isNotBlank(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Ink.Accent,
+                                contentColor = Ink.OnAccent,
+                                disabledContainerColor = Ink.SurfaceRaised,
+                                disabledContentColor = Ink.Faint,
+                            ),
+                        ) {
+                            Text(
+                                if (unclassified > 0) "Categorise $unclassified unknown"
+                                else "Nothing to categorise",
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "Around 0.3 paise per transaction, paid once per merchant. Anything " +
+                                "the model is unsure about is left alone rather than guessed at.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Ink.Faint,
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
             SectionCard(title = "Privacy") {
                 Text(
                     "Everything stays on this phone.",
@@ -154,9 +286,18 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "SpendLens ships without the internet permission, so the app cannot open a network connection even if it tried. " +
-                        "There is no account, no sync and no analytics. Messages are read, parsed and the result is written to a local database; " +
-                        "the message text itself never leaves your device.",
+                    "There is no account, no sync, no analytics and no crash reporting. Messages " +
+                        "are read, parsed and the result written to a local database, and nothing " +
+                        "is uploaded as part of normal use.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Ink.Secondary,
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "The one exception is Smart categorisation above. It is off unless you switch " +
+                        "it on, and while it is off the app makes no network calls. Earlier " +
+                        "versions shipped without the internet permission at all; that is no " +
+                        "longer true, because this feature needs it.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Ink.Secondary,
                 )

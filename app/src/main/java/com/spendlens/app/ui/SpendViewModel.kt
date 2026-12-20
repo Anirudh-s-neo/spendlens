@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.spendlens.app.data.db.AccountEntity
 import com.spendlens.app.data.db.BudgetEntity
 import com.spendlens.app.data.db.TxnEntity
+import com.spendlens.app.data.ai.AiProgress
 import com.spendlens.app.data.repo.ImportProgress
 import com.spendlens.app.data.repo.RecurringDetector
 import com.spendlens.app.data.repo.RecurringSeries
@@ -83,6 +84,12 @@ class SpendViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _importProgress = MutableStateFlow(ImportProgress())
     val importProgress: StateFlow<ImportProgress> = _importProgress.asStateFlow()
+
+    private val _aiProgress = MutableStateFlow(AiProgress())
+    val aiProgress: StateFlow<AiProgress> = _aiProgress.asStateFlow()
+
+    private val _unclassified = MutableStateFlow(0)
+    val unclassified: StateFlow<Int> = _unclassified.asStateFlow()
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
@@ -202,6 +209,44 @@ class SpendViewModel(app: Application) : AndroidViewModel(app) {
                 BudgetNotifier.checkAndNotify(getApplication(), repo)
             }
         }
+    }
+
+    fun refreshUnclassifiedCount() {
+        viewModelScope.launch { _unclassified.value = repo.unclassifiedCount() }
+    }
+
+    fun runAiCategorisation() {
+        viewModelScope.launch {
+            val s = settings.value
+            if (!s.aiEnabled || s.jevApiKey.isBlank()) {
+                _message.value = "Add your TypeSafe API key in Settings first"
+                return@launch
+            }
+            _aiProgress.value = AiProgress(running = true)
+            val summary = repo.runAiCategorisation(s.jevApiKey, s.aiMinConfidence) {
+                _aiProgress.value = it
+            }
+            _aiProgress.value = AiProgress(running = false)
+            _unclassified.value = repo.unclassifiedCount()
+
+            _message.value = when {
+                summary.error != null -> "Stopped: ${'$'}{summary.error}"
+                summary.examined == 0 -> "Nothing left to categorise"
+                else -> buildString {
+                    append("Categorised ${'$'}{summary.applied} of ${'$'}{summary.examined}")
+                    if (summary.uncertain > 0) append(" · ${'$'}{summary.uncertain} left alone (unsure)")
+                    append(" · about ${'$'}{"%.4f".format(summary.estimatedCostUsd)} USD")
+                }
+            }
+        }
+    }
+
+    fun setAiEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setAiEnabled(enabled) }
+    }
+
+    fun setJevApiKey(key: String) {
+        viewModelScope.launch { settingsStore.setJevApiKey(key) }
     }
 
     fun recategorise(txnId: Long, category: Category, applyToMerchant: Boolean) {

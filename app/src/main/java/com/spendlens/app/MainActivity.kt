@@ -111,7 +111,13 @@ private fun SpendLensRoot(vm: SpendViewModel = viewModel()) {
     val filter by vm.filter.collectAsState()
     val settings by vm.settings.collectAsState()
     val progress by vm.importProgress.collectAsState()
+    val aiProgress by vm.aiProgress.collectAsState()
+    val unclassified by vm.unclassified.collectAsState()
     val message by vm.message.collectAsState()
+
+    // Keep the "N unknown" count on the Settings button honest after an import
+    // or a manual recategorisation.
+    LaunchedEffect(state.transactions.size) { vm.refreshUnclassifiedCount() }
 
     var tab by remember { mutableStateOf(Tab.HOME) }
     var showSettings by remember { mutableStateOf(false) }
@@ -253,6 +259,11 @@ private fun SpendLensRoot(vm: SpendViewModel = viewModel()) {
                     state = state,
                     settings = settings,
                     progress = progress,
+                    aiProgress = aiProgress,
+                    unclassified = unclassified,
+                    onAiEnabled = vm::setAiEnabled,
+                    onApiKey = vm::setJevApiKey,
+                    onRunAi = vm::runAiCategorisation,
                     onImport = { months ->
                         if (hasSmsPermission) vm.runImport(months)
                         else permissionLauncher.launch(requiredPermissions())

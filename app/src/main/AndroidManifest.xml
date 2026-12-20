@@ -2,10 +2,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
-      Deliberately NO android.permission.INTERNET.
-      Without it the process cannot open a socket, so "your data never leaves the
-      phone" is enforced by the OS rather than promised by the code.
+      INTERNET is present only for the optional AI categoriser, which is off by
+      default and does nothing until a key is entered in Settings. With it
+      disabled the app makes no network calls at all - but note that the earlier
+      guarantee (no INTERNET permission, so egress impossible at the OS level) no
+      longer holds, and that is a real trade for better categorisation.
     -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

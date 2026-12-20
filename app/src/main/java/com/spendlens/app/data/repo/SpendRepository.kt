@@ -7,6 +7,10 @@ import com.spendlens.app.data.db.BudgetEntity
 import com.spendlens.app.data.db.ImportLogEntity
 import com.spendlens.app.data.db.MerchantRuleEntity
 import com.spendlens.app.data.db.TxnEntity
+import com.spendlens.app.data.ai.AiEnricher
+import com.spendlens.app.data.ai.AiProgress
+import com.spendlens.app.data.ai.AiSummary
+import com.spendlens.app.data.ai.JevClient
 import com.spendlens.app.data.sms.BankRegistry
 import com.spendlens.app.data.sms.SmsParser
 import com.spendlens.app.data.sms.SmsReader
@@ -278,6 +282,28 @@ class SpendRepository(private val context: Context) {
     }
 
     suspend fun txnCount(): Int = withContext(Dispatchers.IO) { txnDao.count() }
+
+    // ---- AI categorisation ------------------------------------------------------
+
+    /**
+     * Asks Jev about the debits the offline matcher left as Other. Network is only
+     * touched from here, and only when the user has switched it on and supplied a
+     * key. A failure leaves the ledger untouched.
+     */
+    suspend fun runAiCategorisation(
+        apiKey: String,
+        minConfidence: Double,
+        onProgress: (AiProgress) -> Unit = {},
+    ): AiSummary = withContext(Dispatchers.IO) {
+        AiEnricher(
+            client = JevClient(apiKey),
+            txnDao = txnDao,
+            ruleDao = ruleDao,
+            minConfidence = minConfidence,
+        ).run(onProgress = onProgress)
+    }
+
+    suspend fun unclassifiedCount(): Int = withContext(Dispatchers.IO) { txnDao.unclassifiedCount() }
 
     /** Re-runs the recurrence detector over the whole ledger. */
     suspend fun refreshRecurring() = withContext(Dispatchers.IO) {

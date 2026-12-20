@@ -5,6 +5,8 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -17,6 +19,10 @@ data class Settings(
     val lastImportAt: Long = 0,
     val liveCaptureEnabled: Boolean = true,
     val budgetAlertsEnabled: Boolean = true,
+    /** Off until explicitly enabled: it is the only thing that uses the network. */
+    val aiEnabled: Boolean = false,
+    val jevApiKey: String = "",
+    val aiMinConfidence: Double = 0.60,
 )
 
 class SettingsStore(private val context: Context) {
@@ -27,6 +33,9 @@ class SettingsStore(private val context: Context) {
         val LAST_IMPORT = longPreferencesKey("last_import_at")
         val LIVE = booleanPreferencesKey("live_capture")
         val ALERTS = booleanPreferencesKey("budget_alerts")
+        val AI_ENABLED = booleanPreferencesKey("ai_enabled")
+        val JEV_KEY = stringPreferencesKey("jev_api_key")
+        val AI_CONF = doublePreferencesKey("ai_min_confidence")
     }
 
     val settings: Flow<Settings> = context.dataStore.data.map { p ->
@@ -36,6 +45,9 @@ class SettingsStore(private val context: Context) {
             lastImportAt = p[Keys.LAST_IMPORT] ?: 0L,
             liveCaptureEnabled = p[Keys.LIVE] ?: true,
             budgetAlertsEnabled = p[Keys.ALERTS] ?: true,
+            aiEnabled = p[Keys.AI_ENABLED] ?: false,
+            jevApiKey = p[Keys.JEV_KEY] ?: "",
+            aiMinConfidence = p[Keys.AI_CONF] ?: 0.60,
         )
     }
 
@@ -53,4 +65,13 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setBudgetAlerts(value: Boolean) =
         context.dataStore.edit { it[Keys.ALERTS] = value }.let { }
+
+    suspend fun setAiEnabled(value: Boolean) =
+        context.dataStore.edit { it[Keys.AI_ENABLED] = value }.let { }
+
+    suspend fun setJevApiKey(value: String) =
+        context.dataStore.edit { it[Keys.JEV_KEY] = value.trim() }.let { }
+
+    suspend fun setAiMinConfidence(value: Double) =
+        context.dataStore.edit { it[Keys.AI_CONF] = value }.let { }
 }

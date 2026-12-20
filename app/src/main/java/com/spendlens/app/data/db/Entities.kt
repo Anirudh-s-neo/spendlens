@@ -41,6 +41,12 @@ data class TxnEntity(
     val refNo: String?,
     val note: String? = null,
     val isManual: Boolean = false,
+    /**
+     * Confidence Jev returned for this row's category, or null if never asked.
+     * Storing it stops the same transaction being re-sent on every sync, and
+     * distinguishes "classified confidently" from "asked, still unsure".
+     */
+    val aiConfidence: Double? = null,
     /** Set by the recurring detector; null when the txn is a one-off. */
     val recurrenceGroup: String? = null,
     val rawBody: String? = null,

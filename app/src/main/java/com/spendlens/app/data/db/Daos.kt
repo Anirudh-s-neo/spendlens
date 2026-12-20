@@ -52,6 +52,32 @@ interface TxnDao {
     @Query("UPDATE txn SET recurrenceGroup = NULL")
     suspend fun clearRecurrence()
 
+    /**
+     * Debits that the offline categoriser could not place and that have not been
+     * sent to the classifier yet. Newest first, so a partial run covers the
+     * transactions most likely to be looked at.
+     */
+    @Query(
+        "SELECT * FROM txn WHERE aiConfidence IS NULL AND category = 'OTHER' " +
+            "AND direction = 'DEBIT' ORDER BY occurredAt DESC",
+    )
+    suspend fun needingClassification(): List<TxnEntity>
+
+    @Query("UPDATE txn SET category = :category, aiConfidence = :confidence WHERE id = :id")
+    suspend fun applyClassification(id: Long, category: Category, confidence: Double)
+
+    @Query("UPDATE txn SET aiConfidence = :confidence WHERE id = :id")
+    suspend fun recordClassificationAttempt(id: Long, confidence: Double)
+
+    @Query(
+        "UPDATE txn SET category = :category, aiConfidence = :confidence " +
+            "WHERE merchantKey = :merchantKey AND aiConfidence IS NULL AND category = 'OTHER'",
+    )
+    suspend fun applyClassificationToMerchant(merchantKey: String, category: Category, confidence: Double)
+
+    @Query("SELECT COUNT(*) FROM txn WHERE aiConfidence IS NULL AND category = 'OTHER' AND direction = 'DEBIT'")
+    suspend fun unclassifiedCount(): Int
+
     @Query("SELECT sourceKey FROM txn WHERE sourceKey LIKE 'sms:%'")
     suspend fun knownSmsKeys(): List<String>
 
