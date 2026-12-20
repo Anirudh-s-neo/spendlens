@@ -2,8 +2,9 @@
 
 A personal spend-analysis app for Android. It reads the transaction alerts your
 banks already send over SMS, sorts them into categories, separates them by
-account, and turns them into charts and filters. Nothing is typed in by hand and
-nothing leaves the phone.
+account, and turns them into charts and filters. Nothing is typed in by hand, and
+nothing leaves the phone unless you switch on the optional AI categoriser
+described under [Privacy](#privacy).
 
 Built as a personal tool and shared as-is. There is no warranty and no support
 promise — if it misreads one of your bank's messages, open an issue with the
@@ -84,15 +85,49 @@ free-text search, recurring-only and sort order, with an active-filter count on
 the toolbar. One filter object drives every screen, so a filter set in one place
 holds everywhere.
 
+**Smart categorisation (optional, off by default).** No keyword list can contain
+every local shop. When the offline matcher gives up, SpendLens can ask TypeSafe
+AI's **Jev** model to place the transaction. Jev is not a text generator — it
+answers a typed `Choice` over the 16 categories and returns a *calibrated
+confidence*, which is the reason this is worth doing: below 0.60 the category is
+left alone rather than guessed at.
+
+Measured on real messages before any of it was built:
+
+| Merchant | Offline rules | Jev | Confidence |
+|---|---|---|---|
+| `VASAN EYE CARE` | Other | Health | 1.00 |
+| `ANJAPPAR CHETTINAD` | Other | Food | 1.00 |
+| `SRI LAKSHMI STORES` | Other | Groceries | 0.67 |
+| `Upi-shamini J` (a person) | Other | *left alone* | 0.41 |
+
+Two design notes. **One message per call, not batched** — batching eight into one
+request measured *worse* (the grocery shop fell to 0.37 and flipped to the wrong
+category), because each message needs its own state, so batching duplicates the
+criteria and dilutes attention; the 1.4× saving was not worth it. And **every
+verdict is cached as a merchant rule**, so a merchant is asked about once ever.
+At roughly $0.000035 a call, a few hundred merchants costs about one cent in
+total.
+
 ---
 
 ## Privacy
 
-The manifest **omits `android.permission.INTERNET`**. Without it the process
-cannot open a socket, so "your financial data never leaves the phone" is enforced
-by the operating system rather than promised by the code. There is no account, no
-sync, no analytics and no crash reporting. Cloud backup and device-transfer are
-both disabled, so the ledger is not copied into Google Drive either.
+There is no account, no sync, no analytics and no crash reporting. Cloud backup
+and device-transfer are disabled, so the ledger is never copied into Google
+Drive. In normal use nothing is uploaded: messages are read, parsed, and the
+result written to a local database.
+
+**One exception, added in v1.2.** *Smart categorisation* sends the text of
+transactions it cannot categorise to TypeSafe AI, and it needs the `INTERNET`
+permission to do so. It is **off by default** and does nothing until you enter
+your own API key; while it is off the app makes no network calls at all.
+
+Versions up to v1.1 shipped without the `INTERNET` permission, which meant data
+egress was impossible at the operating-system level rather than merely promised.
+**That is no longer true.** The guarantee is now a software one — the feature is
+opt-in and inert without a key — which is a weaker claim, and it is stated here
+rather than buried because earlier releases said the opposite.
 
 Message text is read, parsed, and the result written to a local Room database.
 Clearing app data, or the **Clear all data** button, removes everything; your SMS
