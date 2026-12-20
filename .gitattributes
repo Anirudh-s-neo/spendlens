@@ -1,0 +1,17 @@
+# Normalise text by default.
+* text=auto eol=lf
+
+# gradlew is executed by bash on the CI runner: CRLF would break the shebang.
+gradlew text eol=lf
+*.sh text eol=lf
+
+# Windows-only scripts keep CRLF.
+gradlew.bat text eol=crlf
+*.bat text eol=crlf
+
+# Binaries must never be line-ending converted.
+*.jar binary
+*.apk binary
+*.keystore binary
+*.jks binary
+*.png binary
