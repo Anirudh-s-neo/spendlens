@@ -29,6 +29,8 @@ android {
         create("release") {
             if (hasKeystore) {
                 storeFile = keystoreFile
+                // Generated as PKCS12 (the modern default) rather than legacy JKS.
+                storeType = "PKCS12"
                 storePassword = System.getenv("KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("KEY_ALIAS")
                 keyPassword = System.getenv("KEY_PASSWORD")

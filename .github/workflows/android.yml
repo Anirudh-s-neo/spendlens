@@ -14,6 +14,8 @@ jobs:
   build:
     name: Test and assemble
     runs-on: ubuntu-latest
+    env:
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
 
     steps:
       - name: Check out
@@ -39,8 +41,36 @@ jobs:
       - name: Assemble debug APK
         run: ./gradlew assembleDebug --stacktrace
 
+      # Without this the release APK is signed with a debug key that the runner
+      # regenerates every run, so consecutive releases would have different
+      # signatures and could not install over one another.
+      - name: Restore release keystore
+        if: env.KEYSTORE_BASE64 != ''
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: echo "$KEYSTORE_BASE64" | base64 -d > keystore.jks
+
       - name: Assemble release APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew assembleRelease --stacktrace
+
+      - name: Confirm the release APK is signed with the stable key
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
+          APK=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
+          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --print-certs "$APK" | tee /tmp/certs.txt
+          if ! grep -q 'CN=SpendLens' /tmp/certs.txt; then
+            echo "::error::release APK is not signed with the SpendLens key"
+            exit 1
+          fi
+
+      - name: Shred the keystore
+        if: always()
+        run: rm -f keystore.jks
 
       - name: Report APK sizes
         if: always()
