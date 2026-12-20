@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">SpendLens</string>
+    <string name="budget_channel_name">Budget alerts</string>
+    <string name="budget_channel_desc">Warns you when a category budget is close to or over its cap.</string>
+</resources>
