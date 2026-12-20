@@ -5,24 +5,34 @@ banks already send over SMS, sorts them into categories, separates them by
 account, and turns them into charts and filters. Nothing is typed in by hand and
 nothing leaves the phone.
 
-Built for personal use, not for distribution.
+Built as a personal tool and shared as-is. There is no warranty and no support
+promise — if it misreads one of your bank's messages, open an issue with the
+message text (amounts redacted) and the parser can be taught that format.
 
 ---
 
-## Getting the APK
+## Install
 
-The APK is built by GitHub Actions, not on your machine.
+**[Download SpendLens v1.0](https://github.com/Anirudh-s-neo/spendlens/releases/latest)** — grab
+`SpendLens-v1.0.apk` from the release assets and open it on your phone. Android 8.0
+or newer.
 
-1. Open the **Actions** tab of this repository.
-2. Click the most recent **Build APK** run.
-3. Scroll to **Artifacts** and download **`spendlens-release-apk`**.
-4. Unzip it and copy `app-release.apk` to your phone.
-5. Tap it to install. Android will warn that the developer is unrecognised —
-   that is expected for a self-signed app; choose **Install anyway**.
+Android will warn that the developer is unrecognised. That is expected for an app
+installed outside the Play Store — choose **Install anyway**. You may first need
+to allow installs from your browser or file manager under *Settings → Apps →
+Special access → Install unknown apps*.
 
-`spendlens-debug-apk` is also published. It installs alongside the release build
-(the debug build uses the `.debug` application id), which is useful if you want
-to keep a working copy while trying a change.
+On first launch, grant SMS access and choose how far back to scan.
+
+### Building it yourself
+
+Every push is built by GitHub Actions. Open the **Actions** tab, pick the latest
+**Build APK** run, and download the `spendlens-release-apk` artifact. Artifacts
+expire after 90 days and need you to be signed in to GitHub, which is why tagged
+releases exist for sharing.
+
+`spendlens-debug-apk` installs alongside the release build (it uses the `.debug`
+application id), which is useful for keeping a working copy while trying a change.
 
 ### Why it is not on the Play Store
 
