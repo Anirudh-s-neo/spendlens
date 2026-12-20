@@ -27,10 +27,13 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,12 +54,15 @@ fun OnboardingScreen(
     hasPermission: Boolean,
     permissionPermanentlyDenied: Boolean,
     progress: ImportProgress,
+    savedApiKey: String,
     onRequestPermission: () -> Unit,
     onOpenSettings: () -> Unit,
+    onApiKey: (String) -> Unit,
     onImport: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var months by remember { mutableIntStateOf(2) }
+    var keyDraft by remember(savedApiKey) { mutableStateOf(savedApiKey) }
 
     Column(
         modifier
@@ -109,8 +115,10 @@ fun OnboardingScreen(
         )
         Feature(
             icon = Icons.Filled.LockPerson,
-            title = "Cannot phone home",
-            body = "The app is built without the internet permission, so your messages physically cannot leave this device.",
+            title = "Your money stays yours",
+            body = "No account, no sync, no analytics. Your messages, amounts, balances and " +
+                "account numbers never leave this phone. The optional categoriser below sends " +
+                "a shop name and nothing else.",
         )
 
         Spacer(Modifier.height(32.dp))
@@ -171,7 +179,44 @@ fun OnboardingScreen(
                     ) { months = choice }
                 }
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(24.dp))
+            Text(
+                "SMART CATEGORISATION (OPTIONAL)",
+                style = MaterialTheme.typography.labelSmall,
+                color = Ink.Muted,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Paste a key from typesafe.ai and SpendLens can work out categories for shops " +
+                    "its built-in list does not know. Only the shop name is ever sent — never " +
+                    "amounts, account numbers or your messages. Skip this and everything else " +
+                    "still works.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Ink.Muted,
+            )
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                value = keyDraft,
+                onValueChange = {
+                    keyDraft = it
+                    onApiKey(it)
+                },
+                label = { Text("TypeSafe API key") },
+                placeholder = { Text("optional", color = Ink.Faint) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Ink.Accent,
+                    unfocusedBorderColor = Ink.Hairline,
+                    focusedTextColor = Ink.Primary,
+                    unfocusedTextColor = Ink.Primary,
+                    cursorColor = Ink.Accent,
+                    focusedLabelColor = Ink.Accent,
+                    unfocusedLabelColor = Ink.Muted,
+                ),
+            )
+
+            Spacer(Modifier.height(24.dp))
 
             if (progress.running) {
                 Text(

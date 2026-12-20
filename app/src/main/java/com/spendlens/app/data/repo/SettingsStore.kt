@@ -19,8 +19,11 @@ data class Settings(
     val lastImportAt: Long = 0,
     val liveCaptureEnabled: Boolean = true,
     val budgetAlertsEnabled: Boolean = true,
-    /** Off until explicitly enabled: it is the only thing that uses the network. */
-    val aiEnabled: Boolean = false,
+    /**
+     * On by default. It stays completely inert until a key is entered, and only
+     * ever sends a merchant name - never an amount, account number or message.
+     */
+    val aiEnabled: Boolean = true,
     val jevApiKey: String = "",
     val aiMinConfidence: Double = 0.60,
 )
@@ -45,7 +48,7 @@ class SettingsStore(private val context: Context) {
             lastImportAt = p[Keys.LAST_IMPORT] ?: 0L,
             liveCaptureEnabled = p[Keys.LIVE] ?: true,
             budgetAlertsEnabled = p[Keys.ALERTS] ?: true,
-            aiEnabled = p[Keys.AI_ENABLED] ?: false,
+            aiEnabled = p[Keys.AI_ENABLED] ?: true,
             jevApiKey = p[Keys.JEV_KEY] ?: "",
             aiMinConfidence = p[Keys.AI_CONF] ?: 0.60,
         )

@@ -48,7 +48,10 @@ fun TxnRow(
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    txn.merchant ?: txn.category.label,
+                    // Falling back to the category name made every unnamed row read
+                    // "Income / Income - BoB", which says nothing twice.
+                    txn.merchant
+                        ?: if (txn.direction == Direction.CREDIT) "Money received" else "Payment",
                     style = MaterialTheme.typography.bodyLarge,
                     color = Ink.Primary,
                     maxLines = 1,

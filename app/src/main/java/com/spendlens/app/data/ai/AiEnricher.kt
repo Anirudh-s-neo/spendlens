@@ -52,17 +52,16 @@ class AiEnricher(
             return AiSummary(0, 0, 0, 0, 0.0)
         }
 
-        // One representative per merchant; rows with no merchant are handled
-        // individually because there is nothing to cache them under.
-        val byMerchant = pending.filter { !it.merchantKey.isNullOrBlank() }
+        // Only transactions that carry a merchant name are eligible: the name is
+        // the one thing we are willing to send, so a transaction without one is
+        // simply left alone rather than having its message text shipped instead.
+        val work = pending
+            .filter { !it.merchantKey.isNullOrBlank() && !it.merchant.isNullOrBlank() }
             .groupBy { it.merchantKey!! }
-        val anonymous = pending.filter { it.merchantKey.isNullOrBlank() }
+            .map { (key, rows) -> Unit2(rows.first(), key) }
+            .take(limit)
 
-        val units: List<Unit2> =
-            byMerchant.map { (key, rows) -> Unit2(rows.first(), key) } +
-                anonymous.map { Unit2(it, null) }
-
-        val work = units.take(limit)
+        if (work.isEmpty()) return AiSummary(0, 0, 0, 0, 0.0)
         onProgress(AiProgress(total = work.size, running = true))
 
         var applied = 0
@@ -72,23 +71,19 @@ class AiEnricher(
         var fatal: String? = null
 
         for ((index, unit) in work.withIndex()) {
-            val text = unit.txn.rawBody ?: unit.txn.merchant ?: continue
+            val merchant = unit.txn.merchant ?: continue
 
-            when (val result = client.classify(text)) {
+            when (val result = client.classify(merchant)) {
                 is JevClient.Result.Ok -> {
                     val v = result.verdict
                     tokens += v.inputTokens
                     if (v.confidence >= minConfidence && v.category != unit.txn.category) {
-                        if (unit.merchantKey != null) {
-                            // Cache the verdict so this merchant is never asked about
-                            // again, and apply it to the merchant's whole backlog.
-                            ruleDao.upsert(MerchantRuleEntity(unit.merchantKey, v.category))
-                            txnDao.applyClassificationToMerchant(
-                                unit.merchantKey, v.category, v.confidence,
-                            )
-                        } else {
-                            txnDao.applyClassification(unit.txn.id, v.category, v.confidence)
-                        }
+                        // Cache the verdict so this merchant is never asked about
+                        // again, and apply it to the merchant's whole backlog.
+                        ruleDao.upsert(MerchantRuleEntity(unit.merchantKey, v.category))
+                        txnDao.applyClassificationToMerchant(
+                            unit.merchantKey, v.category, v.confidence,
+                        )
                         applied++
                     } else {
                         // Record the attempt so the same row is not re-sent, but leave
@@ -99,11 +94,10 @@ class AiEnricher(
                 }
 
                 is JevClient.Result.Retryable -> {
-                    failed++
                     // One polite retry, then move on; a flaky connection should not
                     // abandon the whole run.
                     delay(RETRY_DELAY_MS)
-                    if (client.classify(text) is JevClient.Result.Ok) failed--
+                    if (client.classify(merchant) is JevClient.Result.Ok) Unit else failed++
                 }
 
                 is JevClient.Result.Fatal -> {
@@ -126,7 +120,7 @@ class AiEnricher(
         )
     }
 
-    private data class Unit2(val txn: TxnEntity, val merchantKey: String?)
+    private data class Unit2(val txn: TxnEntity, val merchantKey: String)
 
     companion object {
         /**

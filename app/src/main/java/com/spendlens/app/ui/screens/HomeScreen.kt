@@ -110,17 +110,32 @@ fun HomeScreen(
                         value = Money.format(state.totals.receivedPaise),
                         modifier = Modifier.weight(1f),
                     )
-                    StatTile(
-                        label = "Per day",
-                        value = Money.format(state.dailyBurnPaise),
-                        modifier = Modifier.weight(1f),
-                    )
-                    StatTile(
-                        label = "On pace for",
-                        value = Money.compact(state.projectedPaise),
-                        modifier = Modifier.weight(1f),
-                        caption = if (state.projectedPaise > state.totals.spentPaise) "if pace holds" else null,
-                    )
+                    // Pace figures are meaningless with nothing spent yet, and three
+                    // tiles reading zero made the screen look broken rather than empty.
+                    if (state.totals.spentPaise > 0) {
+                        StatTile(
+                            label = "Per day",
+                            value = Money.format(state.dailyBurnPaise),
+                            modifier = Modifier.weight(1f),
+                        )
+                        StatTile(
+                            label = "On pace for",
+                            value = Money.compact(state.projectedPaise),
+                            modifier = Modifier.weight(1f),
+                            caption = if (state.projectedPaise > state.totals.spentPaise) {
+                                "if pace holds"
+                            } else {
+                                null
+                            },
+                        )
+                    } else {
+                        StatTile(
+                            label = "Transactions",
+                            value = state.totals.txnCount.toString(),
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.weight(1f))
+                    }
                 }
             }
         }

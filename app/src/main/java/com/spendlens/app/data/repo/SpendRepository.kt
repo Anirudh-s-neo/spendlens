@@ -323,7 +323,10 @@ class SpendRepository(private val context: Context) {
         fun accountLabel(account: AccountEntity): String {
             account.customName?.takeIf { it.isNotBlank() }?.let { return it }
             val bank = BankRegistry.byKey(account.bankKey)?.shortName ?: account.bankName
-            val suffix = account.last4?.let { " ••$it" } ?: ""
+            // Some alerts omit the account number entirely. Saying so beats showing
+            // a bare bank name next to a numbered one from the same bank, where the
+            // two look like duplicates.
+            val suffix = account.last4?.let { " ••$it" } ?: " (no number)"
             val kind = when (account.kind) {
                 AccountKind.CARD -> " Card"
                 AccountKind.WALLET -> ""

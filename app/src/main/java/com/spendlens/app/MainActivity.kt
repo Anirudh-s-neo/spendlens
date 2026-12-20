@@ -157,6 +157,8 @@ private fun SpendLensRoot(vm: SpendViewModel = viewModel()) {
             hasPermission = hasSmsPermission,
             permissionPermanentlyDenied = permissionDenied && !hasSmsPermission,
             progress = progress,
+            savedApiKey = settings.jevApiKey,
+            onApiKey = vm::setJevApiKey,
             onRequestPermission = {
                 permissionLauncher.launch(requiredPermissions())
             },
